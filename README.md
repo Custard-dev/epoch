@@ -3,9 +3,19 @@
 Convert between Unix timestamps (`s` / `ms` / `us` / `ns`) and datetime strings from PowerShell or any terminal.
 Built with only the Go standard library so I stop opening a browser just to read epoch timestamps in logs.
 
-## Build
+## Install
 
 ```powershell
+go install github.com/Custard-dev/epoch@latest
+```
+
+Prebuilt binaries are on [Releases](https://github.com/Custard-dev/epoch/releases).
+
+Or build from source:
+
+```powershell
+git clone https://github.com/Custard-dev/epoch.git
+cd epoch
 go build .
 ```
 
