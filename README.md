@@ -1,0 +1,51 @@
+# epoch
+
+Convert between Unix timestamps (`s` / `ms` / `us` / `ns`) and datetime strings from PowerShell or any terminal.
+Built with only the Go standard library so I stop opening a browser just to read epoch timestamps in logs.
+
+## Build
+
+```powershell
+go build .
+```
+
+## Usage
+
+```powershell
+# Current time
+epoch
+
+# Unix timestamp (auto-detects s / ms / us / ns)
+epoch 1734580000
+epoch 1734580000123
+
+# Datetime to Unix timestamp
+epoch "2024-12-19 12:46:40"
+epoch 2024-12-19T03:46:40Z
+
+# Piped input
+"1734580000" | epoch
+
+# Flags
+epoch -ms 2024-12-19T03:46:40Z
+epoch -utc 1734580000
+epoch -json 1734580000
+epoch -version
+```
+
+Flags:
+
+- `-ms`: print Unix time in milliseconds (`unix_ms=...`)
+- `-utc`: format datetime output in UTC
+- `-json`: print output as a JSON array
+- `-version`: print version
+
+## Test
+
+```powershell
+go test ./...
+```
+
+## License
+
+[MIT](LICENSE)
