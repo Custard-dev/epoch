@@ -1,5 +1,7 @@
 # epoch
 
+[![CI](https://github.com/Custard-dev/epoch/actions/workflows/ci.yml/badge.svg)](https://github.com/Custard-dev/epoch/actions/workflows/ci.yml)
+
 Convert between Unix timestamps (`s` / `ms` / `us` / `ns`) and datetime strings from PowerShell or any terminal.
 Built with only the Go standard library so I stop opening a browser just to read epoch timestamps in logs.
 

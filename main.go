@@ -8,11 +8,22 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 )
 
-var version = "dev"
+var version string
+
+func resolveVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, stdinIsPiped(), time.Now(), time.Local))
@@ -43,7 +54,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 	}
 
 	if *showVersion {
-		fmt.Fprintln(stdout, version)
+		fmt.Fprintln(stdout, resolveVersion())
 		return 0
 	}
 
