@@ -35,7 +35,7 @@ var localFormats = []string{
 	"2006-01-02",
 }
 
-// Parse converts a Unix timestamp (s, ms, us, or ns) or a datetime string.
+// Parse converts a Unix timestamp (s, ms, us, ns, or fractional s) or a datetime string.
 // It returns the parsed time and the detected Unix unit (empty for datetime strings).
 func Parse(input string, loc *time.Location) (time.Time, string, error) {
 	s := strings.TrimSpace(input)
@@ -46,6 +46,10 @@ func Parse(input string, loc *time.Location) (time.Time, string, error) {
 	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
 		t, unit := timeFromUnix(n)
 		return t, unit, nil
+	}
+
+	if t, ok := parseFractionalUnix(s); ok {
+		return t, "s", nil
 	}
 
 	for _, layout := range tzFormats {
@@ -61,6 +65,36 @@ func Parse(input string, loc *time.Location) (time.Time, string, error) {
 	}
 
 	return time.Time{}, "", fmt.Errorf("unrecognized timestamp %q", s)
+}
+
+func parseFractionalUnix(s string) (time.Time, bool) {
+	secStr, fracStr, ok := strings.Cut(s, ".")
+	if !ok || secStr == "" || fracStr == "" {
+		return time.Time{}, false
+	}
+
+	sec, err := strconv.ParseInt(secStr, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+
+	var nsec int64
+	scale := int64(1e8)
+	for i := 0; i < len(fracStr); i++ {
+		ch := fracStr[i]
+		if ch < '0' || ch > '9' {
+			return time.Time{}, false
+		}
+		if scale > 0 {
+			nsec += int64(ch-'0') * scale
+			scale /= 10
+		}
+	}
+	if strings.HasPrefix(secStr, "-") {
+		nsec = -nsec
+	}
+
+	return time.Unix(sec, nsec), true
 }
 
 func timeFromUnix(n int64) (time.Time, string) {

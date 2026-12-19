@@ -69,8 +69,39 @@ func TestParseDatetime(t *testing.T) {
 	}
 }
 
+func TestParseFractionalUnix(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		wantSec  int64
+		wantNsec int
+	}{
+		{"milliseconds", "1734580000.123", 1734580000, 123000000},
+		{"nanoseconds", "1734580000.123456789", 1734580000, 123456789},
+		{"sub-nanosecond truncated", "1734580000.1234567899", 1734580000, 123456789},
+		{"negative zero", "-0.5", -1, 500000000},
+		{"negative seconds", "-1.25", -2, 750000000},
+		{"explicit plus", "+1734580000.5", 1734580000, 500000000},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, unit, err := Parse(tc.input, time.UTC)
+			if err != nil {
+				t.Fatalf("Parse(%q) unexpected error: %v", tc.input, err)
+			}
+			if unit != "s" {
+				t.Errorf("unit = %q, want %q", unit, "s")
+			}
+			if got.Unix() != tc.wantSec || got.Nanosecond() != tc.wantNsec {
+				t.Errorf("got (%d, %d), want (%d, %d)", got.Unix(), got.Nanosecond(), tc.wantSec, tc.wantNsec)
+			}
+		})
+	}
+}
+
 func TestParseErrors(t *testing.T) {
-	for _, input := range []string{"", "   ", "not-a-timestamp"} {
+	for _, input := range []string{"", "   ", "not-a-timestamp", "1734580000.", ".5", "1.2.3", "1.abc"} {
 		if _, _, err := Parse(input, time.UTC); err == nil {
 			t.Errorf("Parse(%q) expected error, got nil", input)
 		}

@@ -29,6 +29,7 @@ epoch
 
 # Unix timestamp (auto-detects s / ms / us / ns)
 epoch 1734580000
+epoch 1734580000.123
 epoch 1734580000123
 
 # Datetime to Unix timestamp
