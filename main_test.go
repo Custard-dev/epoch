@@ -171,3 +171,53 @@ func TestRunTZ(t *testing.T) {
 		}
 	})
 }
+
+func TestRunDiff(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		stdin   string
+		piped   bool
+		want    string
+		wantErr string
+		code    int
+	}{
+		{"text seconds", []string{"-diff", "1734580000", "1734588130"}, "", false, "2h15m30s\tseconds=8130\n", "", 0},
+		{"ms and negative duration", []string{"-diff", "-ms", "1734580001500", "1734580000000"}, "", false, "-1.5s\tmilliseconds=-1500\n", "", 0},
+		{"piped stdin", []string{"-diff"}, "1734580000\r\n1734580090\r\n", true, "1m30s\tseconds=90\n", "", 0},
+		{"wrong arg count", []string{"-diff", "1734580000"}, "", false, "", "exactly 2", 2},
+		{"invalid timestamp", []string{"-diff", "1734580000", "bad"}, "", false, "", "unrecognized timestamp", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := run(tc.args, strings.NewReader(tc.stdin), &stdout, &stderr, tc.piped, time.Now(), time.UTC)
+			if code != tc.code {
+				t.Fatalf("exit code = %d, want %d (stderr: %s)", code, tc.code, stderr.String())
+			}
+			if stdout.String() != tc.want {
+				t.Errorf("stdout = %q, want %q", stdout.String(), tc.want)
+			}
+			if tc.wantErr != "" && !strings.Contains(stderr.String(), tc.wantErr) {
+				t.Errorf("stderr = %q, want %q", stderr.String(), tc.wantErr)
+			}
+		})
+	}
+
+	t.Run("json with utc", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-diff", "-json", "-utc", "2024-12-19T03:46:40Z", "2024-12-19T04:46:40Z"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.FixedZone("JST", 9*3600))
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		var got diffResult
+		if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+			t.Fatalf("invalid JSON %q: %v", stdout.String(), err)
+		}
+		if got.Duration != "1h0m0s" || got.Seconds != 3600 || got.Milliseconds != 3600000 {
+			t.Errorf("unexpected diffResult: %+v", got)
+		}
+		if got.From != "2024-12-19T03:46:40Z" || got.To != "2024-12-19T04:46:40Z" {
+			t.Errorf("unexpected endpoints: %+v", got)
+		}
+	})
+}

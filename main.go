@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -42,10 +43,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 	fs := flag.NewFlagSet("epoch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
-	asJSON := fs.Bool("json", false, "print output as JSON array")
+	asJSON := fs.Bool("json", false, "print output as JSON array (or object with -diff)")
 	asMS := fs.Bool("ms", false, "print Unix time in milliseconds")
 	asUTC := fs.Bool("utc", false, "format datetime output in UTC")
 	tzName := fs.String("tz", "", "format datetime output in IANA timezone (e.g. Asia/Tokyo)")
+	asDiff := fs.Bool("diff", false, "print duration between two timestamps")
 	showVersion := fs.Bool("version", false, "print version")
 
 	if err := fs.Parse(args); err != nil {
@@ -102,6 +104,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 		}
 	}
 
+	if *asDiff {
+		return runDiff(inputs, stdout, stderr, loc, outLoc, *asJSON, *asMS)
+	}
+
 	if len(inputs) == 0 {
 		res := newResult("", "", now, outLoc)
 		if err := printResults([]Result{res}, stdout, *asJSON, *asMS); err != nil {
@@ -130,6 +136,50 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 		}
 	}
 	return exitCode
+}
+
+type diffResult struct {
+	From         string  `json:"from"`
+	To           string  `json:"to"`
+	Duration     string  `json:"duration"`
+	Seconds      float64 `json:"seconds"`
+	Milliseconds int64   `json:"milliseconds"`
+}
+
+func runDiff(inputs []string, stdout, stderr io.Writer, parseLoc, outLoc *time.Location, asJSON, asMS bool) int {
+	if len(inputs) != 2 {
+		fmt.Fprintln(stderr, "epoch: -diff requires exactly 2 timestamps")
+		return 2
+	}
+	t1, _, err := Parse(inputs[0], parseLoc)
+	if err != nil {
+		fmt.Fprintf(stderr, "epoch: %v\n", err)
+		return 1
+	}
+	t2, _, err := Parse(inputs[1], parseLoc)
+	if err != nil {
+		fmt.Fprintf(stderr, "epoch: %v\n", err)
+		return 1
+	}
+	d := t2.Sub(t1)
+	if asJSON {
+		err = json.NewEncoder(stdout).Encode(diffResult{
+			From:         t1.In(outLoc).Format(time.RFC3339Nano),
+			To:           t2.In(outLoc).Format(time.RFC3339Nano),
+			Duration:     d.String(),
+			Seconds:      d.Seconds(),
+			Milliseconds: d.Milliseconds(),
+		})
+	} else if asMS {
+		_, err = fmt.Fprintf(stdout, "%s\tmilliseconds=%d\n", d, d.Milliseconds())
+	} else {
+		_, err = fmt.Fprintf(stdout, "%s\tseconds=%s\n", d, strconv.FormatFloat(d.Seconds(), 'f', -1, 64))
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "epoch: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 func printResults(results []Result, w io.Writer, asJSON, asMS bool) error {
