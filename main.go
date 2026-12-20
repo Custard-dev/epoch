@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+	_ "time/tzdata"
 )
 
 var version string
@@ -44,6 +45,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 	asJSON := fs.Bool("json", false, "print output as JSON array")
 	asMS := fs.Bool("ms", false, "print Unix time in milliseconds")
 	asUTC := fs.Bool("utc", false, "format datetime output in UTC")
+	tzName := fs.String("tz", "", "format datetime output in IANA timezone (e.g. Asia/Tokyo)")
 	showVersion := fs.Bool("version", false, "print version")
 
 	if err := fs.Parse(args); err != nil {
@@ -58,12 +60,29 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, piped bool, n
 		return 0
 	}
 
+	if *asUTC && *tzName != "" {
+		fmt.Fprintln(stderr, "epoch: -utc and -tz cannot be used together")
+		return 2
+	}
+
 	if loc == nil {
 		loc = time.Local
 	}
 	outLoc := loc
 	if *asUTC {
 		outLoc = time.UTC
+	} else if *tzName != "" {
+		tz := strings.TrimSpace(*tzName)
+		if tz == "" {
+			fmt.Fprintf(stderr, "epoch: invalid timezone %q\n", *tzName)
+			return 2
+		}
+		tzLoc, err := time.LoadLocation(tz)
+		if err != nil {
+			fmt.Fprintf(stderr, "epoch: invalid timezone %q: %v\n", tz, err)
+			return 2
+		}
+		outLoc = tzLoc
 	}
 
 	var inputs []string

@@ -112,3 +112,62 @@ func TestRunHelpAndVersion(t *testing.T) {
 		t.Errorf("version stdout = %q, want %q", stdout.String(), "v0.1.0")
 	}
 }
+
+func TestRunTZ(t *testing.T) {
+	t.Run("valid timezone", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-tz", "America/New_York", "1734580000"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.UTC)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		want := "2024-12-18T22:46:40-05:00\t2024-12-19T03:46:40Z\tunix=1734580000\n"
+		if stdout.String() != want {
+			t.Errorf("stdout = %q, want %q", stdout.String(), want)
+		}
+	})
+
+	t.Run("utc timezone collapses duplicate column", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-tz", "UTC", "1734580000"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.UTC)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		want := "2024-12-19T03:46:40Z\tunix=1734580000\n"
+		if stdout.String() != want {
+			t.Errorf("stdout = %q, want %q", stdout.String(), want)
+		}
+	})
+
+	t.Run("invalid timezone", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-tz", "Mars/Olympus", "1734580000"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.UTC)
+		if code != 2 {
+			t.Fatalf("exit code = %d, want 2", code)
+		}
+		if !strings.Contains(stderr.String(), "invalid timezone") {
+			t.Errorf("stderr = %q, want invalid timezone error", stderr.String())
+		}
+	})
+
+	t.Run("whitespace-only timezone", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-tz", "   ", "1734580000"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.UTC)
+		if code != 2 {
+			t.Fatalf("exit code = %d, want 2", code)
+		}
+		if !strings.Contains(stderr.String(), "invalid timezone") {
+			t.Errorf("stderr = %q, want invalid timezone error", stderr.String())
+		}
+	})
+
+	t.Run("mutually exclusive with utc", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-utc", "-tz", "Asia/Tokyo"}, strings.NewReader(""), &stdout, &stderr, false, time.Now(), time.UTC)
+		if code != 2 {
+			t.Fatalf("exit code = %d, want 2", code)
+		}
+		if !strings.Contains(stderr.String(), "cannot be used together") {
+			t.Errorf("stderr = %q, want mutual exclusion error", stderr.String())
+		}
+	})
+}

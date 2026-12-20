@@ -42,6 +42,7 @@ epoch 2024-12-19T03:46:40Z
 # Flags
 epoch -ms 2024-12-19T03:46:40Z
 epoch -utc 1734580000
+epoch -tz America/New_York 1734580000
 epoch -json 1734580000
 epoch -version
 ```
@@ -50,6 +51,7 @@ Flags:
 
 - `-ms`: print Unix time in milliseconds (`unix_ms=...`)
 - `-utc`: format datetime output in UTC
+- `-tz <iana>`: format datetime output in an IANA timezone (e.g. `Asia/Tokyo`, `America/New_York`)
 - `-json`: print output as a JSON array
 - `-version`: print version
 
